@@ -692,6 +692,17 @@ tbody tr:hover td { background: var(--neon-cyan)08; }
 <!-- TAB: RAW DATA -->
 <div class="tab-content" id="content-raw">
   <div class="raw-wrap">
+    <div class="timeline-bar" style="margin-bottom:10px">
+      <span class="tl-label">Export Range:</span>
+      <div class="date-range">
+        <span class="date-lbl">From:</span>
+        <input class="date-inp" type="text" id="csvFrom" placeholder="DD/MM/YYYY" readonly onclick="openDatePicker('csvFrom', this)">
+        <span class="date-lbl">To:</span>
+        <input class="date-inp" type="text" id="csvTo" placeholder="DD/MM/YYYY" readonly onclick="openDatePicker('csvTo', this)">
+      </div>
+      <div class="tl-spacer"></div>
+      <button class="btn-apply" onclick="exportCSV()" style="border-color:var(--neon-green);color:var(--neon-green)">⬇ Export CSV</button>
+    </div>
     <div class="table-scroll">
       <table>
         <thead id="rawHead"></thead>
@@ -943,9 +954,17 @@ let dpTarget = null;
 let dpYear = new Date().getFullYear(), dpMonth = new Date().getMonth();
 const DP_MONTHS = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
 
+function getDpInputId(target) {
+  if (target === 'from') return 'dateFrom';
+  if (target === 'to') return 'dateTo';
+  if (target === 'csvFrom') return 'csvFrom';
+  if (target === 'csvTo') return 'csvTo';
+  return 'dateFrom';
+}
+
 function openDatePicker(target, inputEl) {
   dpTarget = target;
-  const val = document.getElementById(target === 'from' ? 'dateFrom' : 'dateTo').value;
+  const val = document.getElementById(getDpInputId(target)).value;
   const parsed = parseInputDate(val);
   if (parsed) { dpYear = parsed.getFullYear(); dpMonth = parsed.getMonth(); }
   else { const now = new Date(); dpYear = now.getFullYear(); dpMonth = now.getMonth(); }
@@ -977,8 +996,14 @@ function dpChangeMonth(delta) {
 
 function renderDpCells() {
   document.getElementById('dpMonthLabel').innerText = DP_MONTHS[dpMonth] + ' ' + dpYear;
-  const fromVal = parseInputDate(document.getElementById('dateFrom').value);
-  const toVal   = parseInputDate(document.getElementById('dateTo').value);
+  let fromVal, toVal;
+  if (dpTarget === 'csvFrom' || dpTarget === 'csvTo') {
+    fromVal = parseInputDate(document.getElementById('csvFrom').value);
+    toVal   = parseInputDate(document.getElementById('csvTo').value);
+  } else {
+    fromVal = parseInputDate(document.getElementById('dateFrom').value);
+    toVal   = parseInputDate(document.getElementById('dateTo').value);
+  }
   const today   = clearTime(new Date());
   const cells   = document.getElementById('dpCells');
   cells.innerHTML = '';
@@ -1001,7 +1026,7 @@ function renderDpCells() {
       const dd = String(cellDate.getDate()).padStart(2,'0');
       const mm = String(cellDate.getMonth()+1).padStart(2,'0');
       const yyyy = cellDate.getFullYear();
-      document.getElementById(dpTarget === 'from' ? 'dateFrom' : 'dateTo').value = dd+'/'+mm+'/'+yyyy;
+      document.getElementById(getDpInputId(dpTarget)).value = dd+'/'+mm+'/'+yyyy;
       closeDatePicker();
     };
     cells.appendChild(div);
@@ -1172,6 +1197,8 @@ function parseAndProcessData(scannedHeaders) {
     let fmt = (d) => `${d.getDate().toString().padStart(2,'0')}/${(d.getMonth()+1).toString().padStart(2,'0')}/${d.getFullYear()}`;
     document.getElementById('dateFrom').value = fmt(processedDays[0].date);
     document.getElementById('dateTo').value = fmt(processedDays[processedDays.length - 1].date);
+    document.getElementById('csvFrom').value = fmt(processedDays[0].date);
+    document.getElementById('csvTo').value = fmt(processedDays[processedDays.length - 1].date);
   }
 
   buildRawTable(scannedHeaders || keys);
@@ -1227,6 +1254,79 @@ function buildRawTable(headers) {
 
 let showDataLabels = true;
 
+function exportCSV() {
+  if (!rawExcelData || rawExcelData.length === 0) {
+    alert('No data available to export.');
+    return;
+  }
+
+  let fromVal = parseInputDate(document.getElementById('csvFrom').value);
+  let toVal   = parseInputDate(document.getElementById('csvTo').value);
+
+  let keys = Object.keys(rawExcelData[0] || {});
+  let matchKey = (list) => keys.find(k => list.some(n => k.toLowerCase() === n.toLowerCase() || k.toLowerCase().includes(n.toLowerCase()))) || keys[0];
+  let colDate = matchKey(['date', 'วัน', 'วันที่']);
+  const visibleHeaders = keys.filter(h => !/^Col_\d+$/i.test(h));
+
+  let rows = rawExcelData.filter(row => {
+    let d = parseSmartDate(row[colDate]);
+    if (!d) return false;
+    if (fromVal && d.getTime() < fromVal.getTime()) return false;
+    if (toVal && d.getTime() > toVal.getTime()) return false;
+    return true;
+  });
+
+  if (rows.length === 0) {
+    alert('No data found in the selected date range.');
+    return;
+  }
+
+  const escapeCSV = (val) => {
+    if (val === undefined || val === null) return '';
+    let s = String(val);
+    if (/[",\n]/.test(s)) s = '"' + s.replace(/"/g, '""') + '"';
+    return s;
+  };
+
+  let csvLines = [];
+  csvLines.push(visibleHeaders.map(escapeCSV).join(','));
+
+  rows.forEach(row => {
+    let line = visibleHeaders.map(h => {
+      let val = row[h];
+      if (h === colDate || val instanceof Date) {
+        let cleanDate = parseSmartDate(val);
+        if (cleanDate) {
+          let day = cleanDate.getDate().toString().padStart(2, '0');
+          let month = (cleanDate.getMonth() + 1).toString().padStart(2, '0');
+          let year = cleanDate.getFullYear();
+          val = `${day}/${month}/${year}`;
+        }
+      }
+      return escapeCSV(val);
+    });
+    csvLines.push(line.join(','));
+  });
+
+  // BOM for Excel UTF-8 / Thai character compatibility
+  const csvContent = '\uFEFF' + csvLines.join('\r\n');
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+
+  let fmtFile = (d) => `${d.getFullYear()}${(d.getMonth()+1).toString().padStart(2,'0')}${d.getDate().toString().padStart(2,'0')}`;
+  let fname = 'utility_kpi_data';
+  if (fromVal && toVal) fname += `_${fmtFile(fromVal)}-${fmtFile(toVal)}`;
+  fname += '.csv';
+
+  a.href = url;
+  a.download = fname;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
 function toggleDataLabels() {
   showDataLabels = !showDataLabels;
   const btn = document.getElementById('btnToggleLabels');
@@ -1237,7 +1337,6 @@ function toggleDataLabels() {
   Object.values(charts).forEach(chart => {
     chart.data.datasets.forEach(ds => {
       if (!ds.datalabels) return;
-      if (ds.datalabels._enabled === false) return; // bar datasets — always hidden
       ds.datalabels.display = showDataLabels;
     });
     chart.update();
@@ -1510,7 +1609,7 @@ function renderCharts(dataset) {
 
   // Shared datalabels plugin config for line charts
   const lineDatalabels = {
-    display: true,
+    display: showDataLabels,
     align: 'top',
     anchor: 'end',
     color: '#ffffffcc',
@@ -1574,14 +1673,26 @@ function renderCharts(dataset) {
           data: dataset.map(d => d.grid),
           backgroundColor: '#ff2d9b88',
           borderColor: '#ff2d9b',
-          borderWidth: 1.5
+          borderWidth: 1.5,
+          datalabels: {
+            display: showDataLabels, align: 'center', anchor: 'center',
+            color: '#ffffff', font: { size: 10, family: 'Share Tech Mono', weight: 'bold' },
+            textShadowBlur: 4, textShadowColor: '#000000cc',
+            formatter: v => v == null || v === 0 ? '' : (v >= 1000 ? (v/1000).toFixed(1)+'k' : Number(v).toFixed(1))
+          }
         },
         {
           label: 'Solar Power (kWh)',
           data: dataset.map(d => d.solar),
           backgroundColor: '#ffe60088',
           borderColor: '#ffe600',
-          borderWidth: 1.5
+          borderWidth: 1.5,
+          datalabels: {
+            display: showDataLabels, align: 'center', anchor: 'center',
+            color: '#0a0e18', font: { size: 10, family: 'Share Tech Mono', weight: 'bold' },
+            textShadowBlur: 3, textShadowColor: '#ffffffaa',
+            formatter: v => v == null || v === 0 ? '' : (v >= 1000 ? (v/1000).toFixed(1)+'k' : Number(v).toFixed(1))
+          }
         }
       ]
     },
@@ -1616,9 +1727,19 @@ function renderCharts(dataset) {
       labels: labels,
       datasets: [
         { type: 'bar',  label: 'Production Output (Tons)',   data: dataset.map(d => d.totalProd), backgroundColor: '#00ff8866', yAxisID: 'y',
-          datalabels: { display: false, _enabled: false } },
+          datalabels: {
+            display: showDataLabels, align: 'center', anchor: 'center',
+            color: '#0a0e18', font: { size: 10, family: 'Share Tech Mono', weight: 'bold' },
+            textShadowBlur: 3, textShadowColor: '#00ff88aa',
+            formatter: v => v == null || v === 0 ? '' : (v >= 1000 ? (v/1000).toFixed(1)+'k' : Number(v).toFixed(1))
+          } },
         { type: 'line', label: 'Energy Intensity (GJ/Ton)',  data: dataset.map(d => d.ept), borderColor: '#00f5ff', borderWidth: 3.5, tension: 0.1, yAxisID: 'y1', pointRadius: 3, pointHoverRadius: 7,
-          datalabels: { display: true, align: 'top', anchor: 'end', color: '#00f5ffcc', font: { size: 9, family: 'Share Tech Mono', weight: 'bold' }, formatter: v => v == null ? '' : Number(v).toFixed(3) } }
+          datalabels: {
+            display: showDataLabels, align: 'top', anchor: 'end',
+            color: '#fffb00', font: { size: 10, family: 'Share Tech Mono', weight: 'bold' },
+            textShadowBlur: 6, textShadowColor: '#00f5ffcc',
+            formatter: v => v == null ? '' : Number(v).toFixed(3)
+          } }
       ]
     },
     options: {
@@ -1646,9 +1767,19 @@ function renderCharts(dataset) {
       labels: labels,
       datasets: [
         { type: 'bar',  label: 'Production Output (Tons)',  data: dataset.map(d => d.totalProd), backgroundColor: '#00ff8866', yAxisID: 'y',
-          datalabels: { display: false, _enabled: false } },
+          datalabels: {
+            display: showDataLabels, align: 'center', anchor: 'center',
+            color: '#0a0e18', font: { size: 10, family: 'Share Tech Mono', weight: 'bold' },
+            textShadowBlur: 3, textShadowColor: '#00ff88aa',
+            formatter: v => v == null || v === 0 ? '' : (v >= 1000 ? (v/1000).toFixed(1)+'k' : Number(v).toFixed(1))
+          } },
         { type: 'line', label: 'Water Intensity (m³/Ton)',  data: dataset.map(d => d.wpt), borderColor: '#4d9fff', borderWidth: 3.5, tension: 0.1, yAxisID: 'y1', pointRadius: 3, pointHoverRadius: 7,
-          datalabels: { display: true, align: 'top', anchor: 'end', color: '#4d9fffcc', font: { size: 9, family: 'Share Tech Mono', weight: 'bold' }, formatter: v => v == null ? '' : Number(v).toFixed(3) } }
+          datalabels: {
+            display: showDataLabels, align: 'top', anchor: 'end',
+            color: '#ffe600', font: { size: 10, family: 'Share Tech Mono', weight: 'bold' },
+            textShadowBlur: 6, textShadowColor: '#4d9fffcc',
+            formatter: v => v == null ? '' : Number(v).toFixed(3)
+          } }
       ]
     },
     options: {
