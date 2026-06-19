@@ -1629,13 +1629,21 @@ function renderCharts(dataset) {
         label: titleName,
         data: listData,
         borderColor: colorHex,
-        backgroundColor: colorHex + '15',
-        borderWidth: 3,
-        tension: 0.15,
-        pointRadius: 3,
-        pointHoverRadius: 7,
+        backgroundColor: colorHex + '28',
+        borderWidth: 5,
+        tension: 0.3,
+        pointRadius: 6,
+        pointHoverRadius: 10,
+        pointBackgroundColor: colorHex,
+        pointBorderColor: '#000000',
+        pointBorderWidth: 2,
         fill: true,
-        datalabels: lineDatalabels
+        datalabels: { ...lineDatalabels,
+          color: colorHex,
+          textStrokeColor: '#000000',
+          textStrokeWidth: 3,
+          font: { size: 11, family: 'Share Tech Mono', weight: 'bold' }
+        }
       }]
     },
     options: {
@@ -1656,7 +1664,7 @@ function renderCharts(dataset) {
       },
       scales: {
         x: { grid: { color: '#1a2f4a44' }, ticks: { color: '#8fa0b8', font: { size: 12, weight: 'bold', family: 'Share Tech Mono' } } },
-        y: { grid: { color: '#1a2f4a44' }, ticks: { color: '#8fa0b8', font: { size: 12, weight: 'bold', family: 'Share Tech Mono' } } }
+        y: { grid: { color: '#1a2f4a44' }, ticks: { color: colorHex, font: { size: 12, weight: 'bold', family: 'Share Tech Mono' } } }
       }
     }
   });
@@ -1724,24 +1732,39 @@ function renderCharts(dataset) {
   };
   updateChartInstance('cPowerStack', configPowerStack);
 
-  // Production vs Energy intensity
+  // Production vs Energy intensity — stacked KN + LSDS
   let configProdEPT = {
     type: 'bar',
     data: {
       labels: labels,
       datasets: [
-        { type: 'bar',  label: 'Production Output (Tons)',   data: dataset.map(d => d.totalProd), backgroundColor: '#00ff8866', yAxisID: 'y',
+        { type: 'bar', label: 'Knorr (Tons)', data: dataset.map(d => d.prodKN),
+          backgroundColor: '#38bdf8bb', borderColor: '#38bdf8', borderWidth: 2,
+          stack: 'prod', yAxisID: 'y',
           datalabels: {
             display: showDataLabels, align: 'center', anchor: 'center',
-            color: '#0a0e18', font: { size: 10, family: 'Share Tech Mono', weight: 'bold' },
-            textShadowBlur: 3, textShadowColor: '#00ff88aa',
+            color: '#ffffff', font: { size: 10, family: 'Share Tech Mono', weight: 'bold' },
+            textStrokeColor: '#0c4a6e', textStrokeWidth: 3,
             formatter: v => v == null || v === 0 ? '' : (v >= 1000 ? (v/1000).toFixed(1)+'k' : Number(v).toFixed(1))
           } },
-        { type: 'line', label: 'Energy Intensity (GJ/Ton)',  data: dataset.map(d => d.ept), borderColor: '#00f5ff', borderWidth: 3.5, tension: 0.1, yAxisID: 'y1', pointRadius: 3, pointHoverRadius: 7,
+        { type: 'bar', label: 'LSDS (Tons)', data: dataset.map(d => d.prodLSDS),
+          backgroundColor: '#fb923cbb', borderColor: '#fb923c', borderWidth: 2,
+          stack: 'prod', yAxisID: 'y',
+          datalabels: {
+            display: showDataLabels, align: 'center', anchor: 'center',
+            color: '#ffffff', font: { size: 10, family: 'Share Tech Mono', weight: 'bold' },
+            textStrokeColor: '#7c2d12', textStrokeWidth: 3,
+            formatter: v => v == null || v === 0 ? '' : (v >= 1000 ? (v/1000).toFixed(1)+'k' : Number(v).toFixed(1))
+          } },
+        { type: 'line', label: 'Energy Intensity (GJ/Ton)', data: dataset.map(d => d.ept),
+          borderColor: '#facc15', borderWidth: 5, tension: 0.3, fill: false,
+          pointRadius: 6, pointHoverRadius: 10,
+          pointBackgroundColor: '#facc15', pointBorderColor: '#000', pointBorderWidth: 2,
+          yAxisID: 'y1',
           datalabels: {
             display: showDataLabels, align: 'top', anchor: 'end',
-            color: '#fffb00', font: { size: 10, family: 'Share Tech Mono', weight: 'bold' },
-            textShadowBlur: 6, textShadowColor: '#00f5ffcc',
+            color: '#facc15', font: { size: 11, family: 'Share Tech Mono', weight: 'bold' },
+            textStrokeColor: '#000000', textStrokeWidth: 4,
             formatter: v => v == null ? '' : Number(v).toFixed(3)
           } }
       ]
@@ -1749,39 +1772,54 @@ function renderCharts(dataset) {
     options: {
       responsive: true, maintainAspectRatio: false,
       plugins: {
-        legend: { display: true, labels: { font: { size: 12, weight: 'bold' }, color: '#fff' } },
+        legend: { display: true, labels: { font: { size: 12, weight: 'bold' }, color: '#fff', usePointStyle: true } },
         tooltip: {
           backgroundColor: '#0d1b2acc', titleColor: '#fff', bodyColor: '#fff', borderColor: '#ffffff22', borderWidth: 1,
           callbacks: { label: (ctx) => ` ${ctx.dataset.label}: ${Number(ctx.parsed.y).toLocaleString(undefined, {maximumFractionDigits:3})}` }
         }
       },
       scales: {
-        x: { grid: { display: false }, ticks: { color: '#8fa0b8', font: { size: 12, weight: 'bold' } } },
-        y:  { type: 'linear', position: 'left',  grid: { color: '#1a2f4a44' }, ticks: { color: '#00ff88', font: { size: 12, weight: 'bold' } } },
-        y1: { type: 'linear', position: 'right', grid: { display: false },    ticks: { color: '#00f5ff', font: { size: 12, weight: 'bold' } } }
+        x:  { stacked: true, grid: { display: false }, ticks: { color: '#8fa0b8', font: { size: 12, weight: 'bold' } } },
+        y:  { stacked: true, type: 'linear', position: 'left',  grid: { color: '#1a2f4a44' }, ticks: { color: '#94d2ff', font: { size: 12, weight: 'bold' } } },
+        y1: { stacked: false, type: 'linear', position: 'right', grid: { display: false }, ticks: { color: '#facc15', font: { size: 12, weight: 'bold' } } }
       }
     }
   };
   updateChartInstance('cProdEPT', configProdEPT);
 
-  // Production vs Water intensity
+  // Production vs Water intensity — stacked KN + LSDS
   let configProdWPT = {
     type: 'bar',
     data: {
       labels: labels,
       datasets: [
-        { type: 'bar',  label: 'Production Output (Tons)',  data: dataset.map(d => d.totalProd), backgroundColor: '#00ff8866', yAxisID: 'y',
+        { type: 'bar', label: 'Knorr (Tons)', data: dataset.map(d => d.prodKN),
+          backgroundColor: '#38bdf8bb', borderColor: '#38bdf8', borderWidth: 2,
+          stack: 'prod', yAxisID: 'y',
           datalabels: {
             display: showDataLabels, align: 'center', anchor: 'center',
-            color: '#0a0e18', font: { size: 10, family: 'Share Tech Mono', weight: 'bold' },
-            textShadowBlur: 3, textShadowColor: '#00ff88aa',
+            color: '#ffffff', font: { size: 10, family: 'Share Tech Mono', weight: 'bold' },
+            textStrokeColor: '#0c4a6e', textStrokeWidth: 3,
             formatter: v => v == null || v === 0 ? '' : (v >= 1000 ? (v/1000).toFixed(1)+'k' : Number(v).toFixed(1))
           } },
-        { type: 'line', label: 'Water Intensity (m³/Ton)',  data: dataset.map(d => d.wpt), borderColor: '#4d9fff', borderWidth: 3.5, tension: 0.1, yAxisID: 'y1', pointRadius: 3, pointHoverRadius: 7,
+        { type: 'bar', label: 'LSDS (Tons)', data: dataset.map(d => d.prodLSDS),
+          backgroundColor: '#fb923cbb', borderColor: '#fb923c', borderWidth: 2,
+          stack: 'prod', yAxisID: 'y',
+          datalabels: {
+            display: showDataLabels, align: 'center', anchor: 'center',
+            color: '#ffffff', font: { size: 10, family: 'Share Tech Mono', weight: 'bold' },
+            textStrokeColor: '#7c2d12', textStrokeWidth: 3,
+            formatter: v => v == null || v === 0 ? '' : (v >= 1000 ? (v/1000).toFixed(1)+'k' : Number(v).toFixed(1))
+          } },
+        { type: 'line', label: 'Water Intensity (m³/Ton)', data: dataset.map(d => d.wpt),
+          borderColor: '#f472b6', borderWidth: 5, tension: 0.3, fill: false,
+          pointRadius: 6, pointHoverRadius: 10,
+          pointBackgroundColor: '#f472b6', pointBorderColor: '#000', pointBorderWidth: 2,
+          yAxisID: 'y1',
           datalabels: {
             display: showDataLabels, align: 'top', anchor: 'end',
-            color: '#ffe600', font: { size: 10, family: 'Share Tech Mono', weight: 'bold' },
-            textShadowBlur: 6, textShadowColor: '#4d9fffcc',
+            color: '#f472b6', font: { size: 11, family: 'Share Tech Mono', weight: 'bold' },
+            textStrokeColor: '#000000', textStrokeWidth: 4,
             formatter: v => v == null ? '' : Number(v).toFixed(3)
           } }
       ]
@@ -1789,16 +1827,16 @@ function renderCharts(dataset) {
     options: {
       responsive: true, maintainAspectRatio: false,
       plugins: {
-        legend: { display: true, labels: { font: { size: 12, weight: 'bold' }, color: '#fff' } },
+        legend: { display: true, labels: { font: { size: 12, weight: 'bold' }, color: '#fff', usePointStyle: true } },
         tooltip: {
           backgroundColor: '#0d1b2acc', titleColor: '#fff', bodyColor: '#fff', borderColor: '#ffffff22', borderWidth: 1,
           callbacks: { label: (ctx) => ` ${ctx.dataset.label}: ${Number(ctx.parsed.y).toLocaleString(undefined, {maximumFractionDigits:3})}` }
         }
       },
       scales: {
-        x: { grid: { display: false }, ticks: { color: '#8fa0b8', font: { size: 12, weight: 'bold' } } },
-        y:  { type: 'linear', position: 'left',  grid: { color: '#1a2f4a44' }, ticks: { color: '#00ff88', font: { size: 12, weight: 'bold' } } },
-        y1: { type: 'linear', position: 'right', grid: { display: false },    ticks: { color: '#4d9fff', font: { size: 12, weight: 'bold' } } }
+        x:  { stacked: true, grid: { display: false }, ticks: { color: '#8fa0b8', font: { size: 12, weight: 'bold' } } },
+        y:  { stacked: true, type: 'linear', position: 'left',  grid: { color: '#1a2f4a44' }, ticks: { color: '#94d2ff', font: { size: 12, weight: 'bold' } } },
+        y1: { stacked: false, type: 'linear', position: 'right', grid: { display: false }, ticks: { color: '#f472b6', font: { size: 12, weight: 'bold' } } }
       }
     }
   };
