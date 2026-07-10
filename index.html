@@ -4,7 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Smart Energy Dashboard</title>
-<!-- Stable charting and excel decoder libraries -->
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -527,7 +526,6 @@ tbody tr:hover td { background: var(--neon-cyan)08; }
 </head>
 <body>
 
-<!-- HEADER (ENGLISH) -->
 <div class="header">
   <svg class="logo-svg" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
     <rect width="36" height="36" rx="8" fill="#0a1525"/>
@@ -551,26 +549,23 @@ tbody tr:hover td { background: var(--neon-cyan)08; }
   <button class="btn-connect" onclick="manualSync()">
     <span id="btnSyncLabel">☁ SYNC DATA</span>
   </button>
-  <!-- removed file input -->
   <div class="file-name" id="fileName">- Connecting to Drive... -</div>
   <button class="btn-fs" onclick="toggleFullscreen()">⛶ Fullscreen</button>
 </div>
 
-<!-- TABS BAR (ENGLISH) -->
 <div class="tabs-bar">
   <button class="tab-btn active" id="tab-dash" onclick="switchTab('dash')">⚡ Dashboard Summary</button>
   <button class="tab-btn" id="tab-raw" onclick="switchTab('raw')">📋 Raw Data Table</button>
 </div>
 
-<!-- TAB: DASHBOARD (ENGLISH) -->
 <div class="tab-content active" id="content-dash">
   <div class="timeline-bar">
     <span class="tl-label">Select Timeline:</span>
     <div class="tl-btns">
       <button class="tl-btn" id="btn7" onclick="setFilter(7)">7 Days</button>
-      <button class="tl-btn" id="btn15" onclick="setFilter(15)">15 Days</button>
+      <button class="tl-btn active" id="btn15" onclick="setFilter(15)">15 Days</button>
       <button class="tl-btn" id="btn30" onclick="setFilter(30)">30 Days</button>
-      <button class="tl-btn active" id="btn0" onclick="setFilter(0)">All</button>
+      <button class="tl-btn" id="btn0" onclick="setFilter(0)">All</button>
     </div>
     <span class="tl-label" style="margin-left:12px">Data Scale:</span>
     <div class="scale-btns">
@@ -591,7 +586,6 @@ tbody tr:hover td { background: var(--neon-cyan)08; }
   </div>
 
   <div class="main-wrapper">
-    <!-- KPI ROW -->
     <div class="kpi-row">
       <div class="kpi-card" style="--c:var(--neon-green)">
         <div class="kpi-top"><div class="kpi-name">Total Production</div><div class="kpi-icon">🏭</div></div>
@@ -620,7 +614,6 @@ tbody tr:hover td { background: var(--neon-cyan)08; }
       </div>
     </div>
 
-    <!-- ROW 1 (SMALL NEON LINES) -->
     <div class="chart-row-4">
       <div class="chart-card">
         <div class="chart-hdr">
@@ -656,9 +649,7 @@ tbody tr:hover td { background: var(--neon-cyan)08; }
       </div>
     </div>
 
-    <!-- ROW 2 (3 COMPARATIVE CHARTS) -->
     <div class="chart-row-3">
-      <!-- 1. Power Sources Breakdown (Stacked Bar) -->
       <div class="chart-card">
         <div class="chart-hdr">
           <div class="chart-title-left"><div class="chart-dot" style="--dc:var(--neon-purple);background:var(--neon-purple)"></div><div class="chart-title">Electricity Sources Breakdown</div></div>
@@ -667,7 +658,6 @@ tbody tr:hover td { background: var(--neon-cyan)08; }
         <div class="chart-wrap" id="w-cPowerStack"><canvas id="cPowerStack"></canvas></div>
         <div class="chart-drag-hint">↕ Drag mouse up/down to rescale Y-Axis</div>
       </div>
-      <!-- 2. Production vs Energy Intensity -->
       <div class="chart-card">
         <div class="chart-hdr">
           <div class="chart-title-left"><div class="chart-dot" style="--dc:var(--neon-green);background:var(--neon-green)"></div><div class="chart-title">Production vs. Energy Intensity</div></div>
@@ -676,7 +666,6 @@ tbody tr:hover td { background: var(--neon-cyan)08; }
         <div class="chart-wrap" id="w-cProdEPT"><canvas id="cProdEPT"></canvas></div>
         <div class="chart-drag-hint">↕ Independent Left/Right Y-Axis Rescale</div>
       </div>
-      <!-- 3. Production vs Water Intensity -->
       <div class="chart-card">
         <div class="chart-hdr">
           <div class="chart-title-left"><div class="chart-dot" style="--dc:var(--neon-blue);background:var(--neon-blue)"></div><div class="chart-title">Production vs. Water Intensity</div></div>
@@ -689,7 +678,6 @@ tbody tr:hover td { background: var(--neon-cyan)08; }
   </div>
 </div>
 
-<!-- TAB: RAW DATA -->
 <div class="tab-content" id="content-raw">
   <div class="raw-wrap">
     <div class="timeline-bar" style="margin-bottom:10px">
@@ -728,7 +716,7 @@ const GAS_URL = "https://script.google.com/macros/s/AKfycbwhRTTC2iuy9M_-p8qSlXt8
 
 let rawExcelData = [];
 let processedDays = [];
-let currentTimelineDays = 0;
+let currentTimelineDays = 15; // Adjusted to default 15 days on initial run
 let currentScale = 'day';
 let charts = {};
 let dragStartValue = null;
@@ -1044,30 +1032,19 @@ function clearTime(d) {
   return date;
 }
 
-/**
- * Ultimate Timezone-Immune Evaluator
- * Evaluates distances of local and UTC values to midnight.
- * Guarantees correct Excel dates on any device in any timezone worldwide.
- */
 function getExcelDateComponents(val) {
   if (!(val instanceof Date) || isNaN(val.getTime())) return null;
-  
-  // When called with a local-midnight Date (from parseSmartDate), use local getters.
   return {
     day: val.getDate(),
-    month: val.getMonth() + 1, // 1-based Month
+    month: val.getMonth() + 1,
     year: val.getFullYear()
   };
 }
 
-/**
- * Ultimate Timezone-Immune Pure Mathematical Converter for Excel serials.
- * Bypasses timezone adjustments entirely.
- */
 function excelSerialToDateComps(serial) {
   let num = Math.floor(serial);
   if (num === 60) {
-    return { day: 29, month: 2, year: 1900 }; // 1-based: Month is 2 (Feb)
+    return { day: 29, month: 2, year: 1900 };
   } else if (num < 60) {
     num++;
   }
@@ -1080,7 +1057,7 @@ function excelSerialToDateComps(serial) {
   let j = Math.floor((80 * l) / 2447);
   let day = l - Math.floor((2447 * j) / 80);
   l = Math.floor(j / 11);
-  let month = j + 2 - 12 * l; // 1-based Month (1 = Jan, 2 = Feb, etc)
+  let month = j + 2 - 12 * l;
   let year = 100 * (n - 49) + i + l;
   
   return { day, month, year };
@@ -1092,19 +1069,17 @@ function parseSmartDate(input) {
   if (input instanceof Date && !isNaN(input)) {
     let comps = getExcelDateComponents(input);
     if (comps) {
-      return new Date(comps.year, comps.month - 1, comps.day); // Create as Local Midnight
+      return new Date(comps.year, comps.month - 1, comps.day);
     }
   }
   
   let str = String(input).trim();
   
-  // Excel Serial Number matching
   if (/^\d{5}(\.\d+)?$/.test(str)) {
     let comps = excelSerialToDateComps(parseFloat(str));
-    return new Date(comps.year, comps.month - 1, comps.day); // Create as Local Midnight
+    return new Date(comps.year, comps.month - 1, comps.day);
   }
   
-  // ISO Format matches
   let matchISO = str.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
   if (matchISO) {
     let year = parseInt(matchISO[1], 10);
@@ -1114,7 +1089,6 @@ function parseSmartDate(input) {
     return new Date(year, month, day);
   }
   
-  // Calendar Format matches (DD/MM/YYYY)
   let match = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
   if (match) {
     let day = parseInt(match[1], 10);
@@ -1141,7 +1115,7 @@ function parseInputDate(str) {
     let day = parseInt(parts[0], 10);
     let month = parseInt(parts[1], 10) - 1;
     let year = parseInt(parts[2], 10);
-    if (year > 2500) year -= 543; // Thai Ph.S compensation
+    if (year > 2500) year -= 543;
     return clearTime(new Date(year, month, day));
   }
   return null;
@@ -1206,19 +1180,14 @@ function parseAndProcessData(scannedHeaders) {
   }
 
   buildRawTable(scannedHeaders || keys);
-  updateDashboard();
+  
+  // Enforce 15 days view filter explicitly on first batch processing completion
+  setFilter(15);
 }
 
-/**
- * Timezone-Safe Raw Data Table Builder
- * Resolves dates safely through parseSmartDate and getExcelDateComponents to guarantee
- * 100% immune visual representation of date formats without local offset shift.
- */
 function buildRawTable(headers) {
   const head = document.getElementById('rawHead');
   const body = document.getElementById('rawBody');
-
-  // Hide auto-generated Col_N headers (e.g. Col_15, Col_16...)
   const visibleHeaders = headers.filter(h => !/^Col_\d+$/i.test(h));
 
   head.innerHTML = "<tr>" + visibleHeaders.map(h => `<th>${h}</th>`).join('') + "</tr>";
@@ -1233,15 +1202,7 @@ function buildRawTable(headers) {
       let val = row[h];
       if (val === undefined || val === null) val = "";
 
-      if (h === colDate) {
-        let cleanDate = parseSmartDate(val);
-        if (cleanDate) {
-          let day = cleanDate.getDate().toString().padStart(2, '0');
-          let month = (cleanDate.getMonth() + 1).toString().padStart(2, '0');
-          let year = cleanDate.getFullYear();
-          val = `${day}/${month}/${year}`;
-        }
-      } else if (val instanceof Date) {
+      if (h === colDate || val instanceof Date) {
         let cleanDate = parseSmartDate(val);
         if (cleanDate) {
           let day = cleanDate.getDate().toString().padStart(2, '0');
@@ -1312,7 +1273,6 @@ function exportCSV() {
     csvLines.push(line.join(','));
   });
 
-  // BOM for Excel UTF-8 / Thai character compatibility
   const csvContent = '\uFEFF' + csvLines.join('\r\n');
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
@@ -1501,7 +1461,6 @@ function getFilteredAndScaledData() {
     groups[key].dayCount++;
   });
 
-  // Keep arrays sorted chronologically to avoid mixed timelines
   let sortedGroupArray = Object.values(groups).sort((a, b) => a.minDate - b.minDate);
 
   let finalDataset = sortedGroupArray.map(g => {
@@ -1539,7 +1498,7 @@ function updateDashboard() {
 
   let totalElecGJ = totalElect * 0.0036;
   let totalWoodGJ = totalWood * 17;
-  let totalGJ = totalEnergyGJ; // already computed as rowEPT * totalProd per day
+  let totalGJ = totalEnergyGJ;
 
   document.getElementById('kProd').innerText = totalProd.toLocaleString(undefined, {maximumFractionDigits:1});
   document.getElementById('kProdSub').innerText = `KN: ${totalKN.toLocaleString(undefined, {maximumFractionDigits:0})} | LSDS: ${totalLSDS.toLocaleString(undefined, {maximumFractionDigits:0})} Tons`;
@@ -1570,7 +1529,6 @@ function updateDashboard() {
 
   let priorMetrics = getPeriodMetrics(priorStart, priorEnd);
 
-  // Comparison evaluation fallback when prior details do not exist
   if (priorMetrics.totalDays === 0) {
     let halfDuration = durationMs / 2;
     let midTime = curStart.getTime() + halfDuration;
@@ -1611,13 +1569,13 @@ function updateDashboard() {
 function renderCharts(dataset) {
   let labels = dataset.map(d => truncateLabel(d.label));
 
-  // Shared datalabels plugin config for line charts
+  // Shared datalabels plugin config for line charts - Enlarged to 12px with stronger text stroke
   const lineDatalabels = {
     display: showDataLabels,
     align: 'top',
     anchor: 'end',
     color: '#ffffffcc',
-    font: { size: 9, family: 'Share Tech Mono', weight: 'bold' },
+    font: { size: 12, family: 'Share Tech Mono', weight: 'bold' },
     formatter: (v) => v == null ? '' : (v >= 1000 ? (v/1000).toFixed(1)+'k' : Number(v).toFixed(1))
   };
 
@@ -1641,8 +1599,8 @@ function renderCharts(dataset) {
         datalabels: { ...lineDatalabels,
           color: colorHex,
           textStrokeColor: '#000000',
-          textStrokeWidth: 3,
-          font: { size: 11, family: 'Share Tech Mono', weight: 'bold' }
+          textStrokeWidth: 4,
+          font: { size: 12, family: 'Share Tech Mono', weight: 'bold' }
         }
       }]
     },
@@ -1674,7 +1632,7 @@ function renderCharts(dataset) {
   updateChartInstance('cBio', makeLineConfig('Wood Pellet Consumption', '#ff6b2b', dataset.map(d => d.wood)));
   updateChartInstance('cWater', makeLineConfig('Raw Water Consumption', '#4d9fff', dataset.map(d => d.water)));
 
-  // Electricity Sources Stacked Bar Chart
+  // Electricity Sources Stacked Bar Chart - Labels font bumped to 12px
   let configPowerStack = {
     type: 'bar',
     data: {
@@ -1688,7 +1646,7 @@ function renderCharts(dataset) {
           borderWidth: 1.5,
           datalabels: {
             display: showDataLabels, align: 'center', anchor: 'center',
-            color: '#ffffff', font: { size: 10, family: 'Share Tech Mono', weight: 'bold' },
+            color: '#ffffff', font: { size: 12, family: 'Share Tech Mono', weight: 'bold' },
             textShadowBlur: 4, textShadowColor: '#000000cc',
             formatter: v => v == null || v === 0 ? '' : (v >= 1000 ? (v/1000).toFixed(1)+'k' : Number(v).toFixed(1))
           }
@@ -1701,8 +1659,8 @@ function renderCharts(dataset) {
           borderWidth: 1.5,
           datalabels: {
             display: showDataLabels, align: 'center', anchor: 'center',
-            color: '#0a0e18', font: { size: 10, family: 'Share Tech Mono', weight: 'bold' },
-            textShadowBlur: 3, textShadowColor: '#ffffffaa',
+            color: '#0a0e18', font: { size: 12, family: 'Share Tech Mono', weight: 'bold' },
+            textShadowBlur: 4, textShadowColor: '#ffffffcc',
             formatter: v => v == null || v === 0 ? '' : (v >= 1000 ? (v/1000).toFixed(1)+'k' : Number(v).toFixed(1))
           }
         }
@@ -1732,7 +1690,7 @@ function renderCharts(dataset) {
   };
   updateChartInstance('cPowerStack', configPowerStack);
 
-  // Production vs Energy intensity — stacked KN + LSDS
+  // Production vs Energy intensity - Labels font bumped to 12px
   let configProdEPT = {
     type: 'bar',
     data: {
@@ -1743,7 +1701,7 @@ function renderCharts(dataset) {
           stack: 'prod', yAxisID: 'y',
           datalabels: {
             display: showDataLabels, align: 'center', anchor: 'center',
-            color: '#ffffff', font: { size: 10, family: 'Share Tech Mono', weight: 'bold' },
+            color: '#ffffff', font: { size: 12, family: 'Share Tech Mono', weight: 'bold' },
             textStrokeColor: '#0c4a6e', textStrokeWidth: 3,
             formatter: v => v == null || v === 0 ? '' : (v >= 1000 ? (v/1000).toFixed(1)+'k' : Number(v).toFixed(1))
           } },
@@ -1752,7 +1710,7 @@ function renderCharts(dataset) {
           stack: 'prod', yAxisID: 'y',
           datalabels: {
             display: showDataLabels, align: 'center', anchor: 'center',
-            color: '#ffffff', font: { size: 10, family: 'Share Tech Mono', weight: 'bold' },
+            color: '#ffffff', font: { size: 12, family: 'Share Tech Mono', weight: 'bold' },
             textStrokeColor: '#7c2d12', textStrokeWidth: 3,
             formatter: v => v == null || v === 0 ? '' : (v >= 1000 ? (v/1000).toFixed(1)+'k' : Number(v).toFixed(1))
           } },
@@ -1763,7 +1721,7 @@ function renderCharts(dataset) {
           yAxisID: 'y1',
           datalabels: {
             display: showDataLabels, align: 'top', anchor: 'end',
-            color: '#facc15', font: { size: 11, family: 'Share Tech Mono', weight: 'bold' },
+            color: '#facc15', font: { size: 12, family: 'Share Tech Mono', weight: 'bold' },
             textStrokeColor: '#000000', textStrokeWidth: 4,
             formatter: v => v == null ? '' : Number(v).toFixed(3)
           } }
@@ -1787,7 +1745,7 @@ function renderCharts(dataset) {
   };
   updateChartInstance('cProdEPT', configProdEPT);
 
-  // Production vs Water intensity — stacked KN + LSDS
+  // Production vs Water intensity - Labels font bumped to 12px
   let configProdWPT = {
     type: 'bar',
     data: {
@@ -1798,7 +1756,7 @@ function renderCharts(dataset) {
           stack: 'prod', yAxisID: 'y',
           datalabels: {
             display: showDataLabels, align: 'center', anchor: 'center',
-            color: '#ffffff', font: { size: 10, family: 'Share Tech Mono', weight: 'bold' },
+            color: '#ffffff', font: { size: 12, family: 'Share Tech Mono', weight: 'bold' },
             textStrokeColor: '#0c4a6e', textStrokeWidth: 3,
             formatter: v => v == null || v === 0 ? '' : (v >= 1000 ? (v/1000).toFixed(1)+'k' : Number(v).toFixed(1))
           } },
@@ -1807,7 +1765,7 @@ function renderCharts(dataset) {
           stack: 'prod', yAxisID: 'y',
           datalabels: {
             display: showDataLabels, align: 'center', anchor: 'center',
-            color: '#ffffff', font: { size: 10, family: 'Share Tech Mono', weight: 'bold' },
+            color: '#ffffff', font: { size: 12, family: 'Share Tech Mono', weight: 'bold' },
             textStrokeColor: '#7c2d12', textStrokeWidth: 3,
             formatter: v => v == null || v === 0 ? '' : (v >= 1000 ? (v/1000).toFixed(1)+'k' : Number(v).toFixed(1))
           } },
@@ -1818,7 +1776,7 @@ function renderCharts(dataset) {
           yAxisID: 'y1',
           datalabels: {
             display: showDataLabels, align: 'top', anchor: 'end',
-            color: '#f472b6', font: { size: 11, family: 'Share Tech Mono', weight: 'bold' },
+            color: '#f472b6', font: { size: 12, family: 'Share Tech Mono', weight: 'bold' },
             textStrokeColor: '#000000', textStrokeWidth: 4,
             formatter: v => v == null ? '' : Number(v).toFixed(3)
           } }
@@ -1939,7 +1897,6 @@ function enableDragYRescale(id) {
 }
 </script>
 
-<!-- DATE PICKER POPUP -->
 <div class="dp-overlay" id="dpOverlay" onclick="closeDatePicker()"></div>
 <div class="dp-popup" id="dpPopup" style="display:none">
   <div class="dp-header">
